@@ -217,6 +217,14 @@ svg { flex: none; }
 .w::after { content: ""; position: absolute; left: 50%; bottom: 9px; width: 26px; height: 4px; margin-left: -13px; border-radius: 2px; background: var(--pos, transparent); opacity: 0.9; }
 .w.start { background: var(--accent-soft); color: var(--accent-ink); box-shadow: none; }
 .w.typed { background: transparent; box-shadow: inset 0 0 0 2px var(--line-strong); color: var(--muted); font-weight: 500; }
+/* The top guess: double width and filled, always in the first place */
+.w.hero { grid-column: span 2; background: var(--accent); color: var(--accent-fg); box-shadow: 0 6px 16px var(--accent-glow); font-size: calc(2rem * var(--s)); }
+.w.hero::after { background: currentColor; opacity: 0.55; }
+.w.long { font-size: calc(1.4rem * var(--s)); }
+.w.hero.long { font-size: calc(1.6rem * var(--s)); }
+/* A whole sentence for right now (bottom row of the start screen): one tap says it */
+.w.say { white-space: normal; padding: 4px 12px; background: var(--accent-soft); color: var(--accent-ink); box-shadow: none; font-family: var(--font); font-size: calc(1.14rem * var(--s)); line-height: 1.16; letter-spacing: -0.01em; }
+.w.gone { display: none; }
 .w:disabled { visibility: hidden; }
 .w[data-pos="pron"] { --pos: var(--k-pron); }
 .w[data-pos="verb"] { --pos: var(--k-verb); }
@@ -696,7 +704,7 @@ svg { flex: none; }
         <select id="speakMode">
           <option value="sentence">Whole sentence, when he taps Speak</option>
           <option value="both">Each word quietly as he taps it, then the whole sentence on Speak</option>
-          <option value="words">Each word out loud as he taps it (Speak becomes Done)</option>
+          <option value="words">Each word out loud as he taps it, then the whole sentence smoothly on Done</option>
         </select>
       </label>
       <div class="row-btns"><button class="btn" id="testVoice">Test voice</button></div>
@@ -1357,9 +1365,9 @@ KB_ROWS.forEach((row, r) => [...row].forEach((ch, c) => {
   [[r, c - 1], [r, c + 1], [r - 1, c], [r - 1, c + 1], [r + 1, c - 1], [r + 1, c]].forEach(([rr, cc]) => { const x = KB_ROWS[rr] && KB_ROWS[rr][cc]; if (x) s.add(x); });
 }));
 const subCost = (a, b) => a === b ? 0 : NEAR[a] && NEAR[a].has(b) ? 0.8 : 2;
-// Cheapest way to turn what he typed into the start of word w
-function prefixCost(p, w, max) {
-  const n = p.length, m = Math.min(w.length, n + 2);
+// Cheapest way to turn what he typed into the start of word w (or, with whole, into all of w)
+function prefixCost(p, w, max, whole) {
+  const n = p.length, m = whole ? w.length : Math.min(w.length, n + 2);
   let prev = new Array(m + 1), cur = new Array(m + 1), prev2 = null;
   for (let j = 0; j <= m; j++) prev[j] = j * 1.0;
   for (let i = 1; i <= n; i++) {
@@ -1375,6 +1383,7 @@ function prefixCost(p, w, max) {
     if (rowMin > max) return Infinity;
     prev2 = prev; prev = cur; cur = new Array(m + 1);
   }
+  if (whole) return prev[m];
   let best = Infinity;
   for (let j = Math.max(0, n - 2); j <= m; j++) best = Math.min(best, prev[j]);
   return best;
@@ -1417,14 +1426,98 @@ function predict(n) {
     for (const k of cands) if (k !== kw[i - 1]) scored.push([k, prob(k, c1, c2) * fit(k)]);
   }
   scored.sort((a, b) => b[1] - a[1]);
+  // Between words, long-shot guesses are left out: a few likely tiles are quicker to read than a full grid of filler
+  if (!partial && i > 0 && scored.length > 4) {
+    const floor = scored[0][1] * 0.012;
+    let keep = 4;
+    while (keep < scored.length && scored[keep][1] >= floor) keep++;
+    scored.length = keep;
+  }
   let list = scored.map(s => s[0]);
-  if (i === 0 && !partial) list = PINNED_STARTS.concat(list.filter(k => !PINNED_STARTS.includes(k)));
-  let out = list.slice(0, n).map(k => ({ k, label: i === 0 ? cap(disp(k)) : disp(k) }));
-  if (partial && partial.length >= 2 && !out.some(o => o.k === partial)) {
-    out = out.slice(0, Math.max(0, n - 1));
-    out.push({ k: partial, label: state.partial, typed: true });
+  const fresh = i === 0 && !partial;
+  if (fresh) list = PINNED_STARTS.concat(list.filter(k => !PINNED_STARTS.includes(k)));
+  // Tiles carry the words that reliably come next, so one tap adds two or three words ("Thank you", "Can I have").
+  // When the app is fairly sure of the word he is on, its likeliest continuations get tiles of their own too.
+  const sum = scored.reduce((a, s) => a + s[1], 0);
+  const sure = !fresh && scored.length > 0 && scored[0][1] / sum >= 0.5;
+  const items = [], seen = new Set();
+  const push = ws => {
+    const id = ws.join(' ');
+    if (seen.has(id)) return;
+    seen.add(id);
+    const label = ws.map(disp).join(' ');
+    items.push({ k: ws[0], words: ws.length > 1 ? ws : null, label: i === 0 ? cap(label) : label });
+  };
+  list.slice(0, n).forEach((k, r) => {
+    if (fresh && PINNED_STARTS.includes(k)) { push([k]); return; }
+    if (r === 0 && sure) {
+      const ext = extendChunk(kw, [k], 3, 0.55);
+      const alts = nextAfter(kw.concat(k));
+      if (ext.length > 1) { push(ext); alts.slice(1, 3).filter(a => a[1] >= 0.08).forEach(a => push(extendChunk(kw, [k, a[0]], 3, 0.55))); }
+      else { push([k]); alts.slice(0, 2).filter(a => a[1] >= 0.15).forEach(a => push(extendChunk(kw, [k, a[0]], 3, 0.55))); }
+    } else push(extendChunk(kw, [k], 3, 0.7));
+  });
+  const literal = partial && partial.length >= 2 && !items.some(o => !o.words && o.k === partial);
+  // The top guess is a double-width tile, so it takes two places
+  let out = items.slice(0, Math.max(0, n - (fresh ? 0 : 1) - (literal ? 1 : 0)));
+  if (!fresh && out.length) out[0].hero = true;
+  if (literal) out.push({ k: partial, label: state.partial, typed: true });
+  return out;
+}
+
+// What follows a context, corpus and his own sentences together
+function following(ctx, base) {
+  const b = base.get(ctx), p = PERS.get(ctx);
+  if (!b && !p) return null;
+  const m = new Map(); let total = 0;
+  if (b) for (const [w, c] of b.m) { m.set(w, c); total += c; }
+  if (p) for (const [w, c] of p) { m.set(w, (m.get(w) || 0) + c); total += c; }
+  return { m, total };
+}
+// Next words after these words, each with the share of times it came next. Sentences that simply ended there
+// count against every word, so "Thank you" isn't stretched to "Thank you for" just because "for" is the top follower.
+function nextAfter(keys) {
+  const i = keys.length;
+  if (!i) return [];
+  const last = keys[i - 1], prev = i >= 2 ? keys[i - 2] : '^';
+  const seenAfter = (a, b) => { const x = LM.bi.get(a), y = PERS.get(a); return (x ? x.m.get(b) || 0 : 0) + (y ? y.get(b) || 0 : 0); };
+  let f = following(prev + ' ' + last, LM.tri), said;
+  if (f && f.total >= 3) said = seenAfter(prev, last);
+  else {
+    f = following(last, LM.bi);
+    if (!f || f.total < 6) return [];
+    said = (LM.uni.m.get(last) || 0) + (PERS_UNI.get(last) || 0);
+  }
+  const denom = Math.max(f.total, said);
+  return Array.from(f.m).map(([w, c]) => [w, c / denom]).sort((a, b) => b[1] - a[1]);
+}
+function extendChunk(keys, start, max, share) {
+  const out = start.slice();
+  while (out.length < max) {
+    const nx = nextAfter(keys.concat(out))[0];
+    if (!nx || nx[1] < share || out.includes(nx[0])) break;
+    out.push(nx[0]);
   }
   return out;
+}
+
+// Like a phone: when he finishes a word that isn't a real word, the likeliest real word takes its place
+function corrected(typed) {
+  const p = key(typed);
+  if (!LM.ready || p.length < 3 || p === rejectedFix) return null;
+  if (LM.lex.has(p) || RANK.has(p) || (learn.uni[p] || 0) >= 2) return null;
+  const kw = state.words.map(key).filter(Boolean);
+  const [c1, c2] = contexts(kw, kw.length);
+  const max = p.length >= 5 ? 1.6 : 1.0;
+  let best = null, bestScore = 0;
+  for (const f of [p[0], ...(NEAR[p[0]] || [])]) for (const w of BY_FIRST[f] || []) {
+    if (Math.abs(w.length - p.length) > 2) continue;
+    const c = prefixCost(p, w, max, true);
+    if (!(c <= max)) continue;
+    const s = prob(w, c1, c2) * Math.exp(-2.3 * c);
+    if (s > bestScore) { bestScore = s; best = w; }
+  }
+  return best;
 }
 
 // Used only until lm.json has loaded (or if it can't load)
@@ -1476,7 +1569,7 @@ const normSentence = s => (s || '').toLowerCase().replace(/[^a-z0-9' ]/g, ' ').r
 // Whole sentences he might mean, offered from the first word: his phrases, what he has said before
 // (more often and more recently ranks higher), then everyday sentences from the model
 const hourBucket = (d = new Date()) => { const h = d.getHours(); return h < 5 ? 3 : h < 11 ? 0 : h < 17 ? 1 : h < 22 ? 2 : 3; };
-let SENT_POOL = [];
+let SENT_POOL = [], SENT_KEYS = new Set();
 function buildSentPool() {
   const pool = new Map();
   const put = (text, w, src) => {
@@ -1491,13 +1584,17 @@ function buildSentPool() {
   for (const nk in learn.sent) { const s = learn.sent[nk]; put(s.text, 4 * Math.log2(1 + s.n) + (now - s.last < 7 * 864e5 ? 1.5 : 0), 'said'); }
   const removed = new Set(settings.removedPhrases || []);
   SENT_POOL = Array.from(pool.values()).filter(s => !removed.has(s.nk));
+  SENT_KEYS = new Set(SENT_POOL.map(s => s.nk));
 }
 function completions(max) {
   const typed = normSentence(state.words.join(' ')).split(' ').filter(Boolean);
   const partial = key(state.partial);
   if (!typed.length && !partial) return startSuggestions(max);
   const res = [];
-  for (const s of SENT_POOL) {
+  // This moment's sentences rank higher, and join in even if they aren't in his phrases or the model
+  const now = new Set(), extra = [];
+  rightNow().forEach(t => { const nk = normSentence(t); now.add(nk); if (!SENT_KEYS.has(nk)) extra.push({ text: t, nk, toks: nk.split(' '), w: 2 }); });
+  for (const s of SENT_POOL.concat(extra)) {
     if (s.toks.length <= typed.length) continue;
     let ok = true;
     for (let j = 0; j < typed.length; j++) if (s.toks[j] !== typed[j]) { ok = false; break; }
@@ -1512,10 +1609,54 @@ function completions(max) {
       }
       if (s.toks.length === typed.length + 1 && nx === partial) continue;
     }
-    res.push([s, s.w * Math.exp(-1.5 * pen) / (1 + 0.05 * (s.toks.length - typed.length))]);
+    res.push([s, s.w * (now.has(s.nk) ? 2.5 : 1) * Math.exp(-1.5 * pen) / (1 + 0.05 * (s.toks.length - typed.length))]);
   }
   res.sort((a, b) => b[1] - a[1]);
   return res.slice(0, max).map(r => r[0].text);
+}
+
+// ---------- Right now ----------
+// Sentences that fit this moment: a game of his is on, it's breakfast or bedtime, or he just asked for something.
+// On the start screen they fill the bottom row of tiles (one tap says the whole thing), and they rank higher while he types.
+const CHEER = { argentina: 'Vamos Argentina!', barcelona: 'Visca Barça!', spurs: 'Go Spurs Go!' };
+const GAME_SAYS = ['Goal!', "What's the score?", 'What a save!', 'Who scored?', 'That was a foul!', 'What a game!'];
+const TIME_SAYS = [
+  [5, 11, ['Good morning', 'Is it time for my medicine?', 'Can I have some coffee?', "What's for breakfast?"]],
+  [11, 14, ["What's for lunch?", "I'm hungry", 'Can I have some water?']],
+  [17, 20, ["What's for dinner?", 'Is dinner ready?', "I'm hungry"]],
+  [20, 24, ['Good night', "I'm tired", 'I want to go to bed', 'Good night, I love you']],
+  [0, 5, ["I can't sleep", 'I need the bathroom', 'Can I have some water?']]
+];
+const ASKING = /^(can|could|may|please|i need|i want|i would like|i'd like|bring|get me|give me)\b/;
+function liveGame() {
+  const t = Date.now();
+  const on = games.filter(g => { const s = Date.parse(g.date); return g.timed && t > s - 20 * 60000 && t < s + 165 * 60000; });
+  for (const team of TEAMS) { const g = on.find(x => x.skin === team.skin); if (g) return g; }
+  return null;
+}
+let lastSaidAt = 0, lastSaidNk = '';
+function rightNow() {
+  const out = [], have = new Set(), removed = new Set(settings.removedPhrases || []);
+  const add = t => { const nk = normSentence(t); if (nk && !have.has(nk) && !removed.has(nk)) { have.add(nk); out.push(t); } };
+  // What he usually says next, and a thank-you after asking for something
+  if (lastSaidNk && Date.now() - lastSaidAt < 4 * 60000) {
+    const nx = learn.next && learn.next[lastSaidNk];
+    if (nx) Object.keys(nx).filter(k => nx[k] >= 2 && learn.sent[k]).sort((a, b) => nx[b] - nx[a]).slice(0, 2).forEach(k => add(learn.sent[k].text));
+    if (ASKING.test(lastSaidNk)) add('Thank you');
+  }
+  const g = liveGame();
+  if (g) { add(CHEER[g.skin]); GAME_SAYS.forEach(add); }
+  const h = new Date().getHours();
+  TIME_SAYS.forEach(([from, to, list]) => { if (h >= from && h < to) list.forEach(add); });
+  return out;
+}
+// Fills the bottom row: this moment's sentences first, then the ones he says most at this time of day
+function momentTiles(count, skip) {
+  const out = [], have = new Set(skip.map(normSentence));
+  const add = t => { const nk = normSentence(t); if (out.length < count && !have.has(nk)) { have.add(nk); out.push({ say: t, label: t }); } };
+  rightNow().forEach(add);
+  startSuggestions(count + skip.length + out.length).forEach(add);
+  return out;
 }
 // Nothing typed yet: his likeliest sentences for this time of day
 function startSuggestions(max) {
@@ -1599,7 +1740,8 @@ function say(text, opts) {
   opts = opts || {};
   if (!hasTTS) { if (!opts.quiet) openShow(text); return; }
   try {
-    speechSynthesis.cancel();
+    // queue: wait for what is being said instead of cutting it off (words tapped one after another)
+    if (!opts.queue) speechSynthesis.cancel();
     // Apple voices read a capital letter on its own as "capital I", so a lone letter is said as the word
     let t = spoken(text);
     if (/^\s*i\s*[.!?,]?\s*$/i.test(t)) t = 'eye';
@@ -1674,11 +1816,20 @@ const AUTO_PHRASE_AFTER = 3;
 function record(text, opts) {
   lastSaid = text;
   LS.set('dv.last', lastSaid);
+  const nk = normSentence(text);
   if (!opts || opts.train !== false) {
     train(text);
+    // Remember what he tends to say right after what, so the follow-up is one tap next time
+    if (lastSaidNk && lastSaidNk !== nk && Date.now() - lastSaidAt < 5 * 60000) {
+      if (!learn.next) learn.next = {};
+      inc(learn.next, lastSaidNk, nk);
+      const keys = Object.keys(learn.next);
+      if (keys.length > 300) keys.slice(0, 60).forEach(k => delete learn.next[k]);
+    }
     saveLearn();
     autoAddPhrase(text);
   }
+  lastSaidAt = Date.now(); lastSaidNk = nk;
   queueLog(text);
 }
 // Something he has said three times becomes a phrase, unless someone already removed it from the list
@@ -1697,40 +1848,57 @@ function autoAddPhrase(text) {
 // ---------- Actions ----------
 // speakMode: 'sentence' (only on Speak), 'both' (quiet word feedback + full sentence), 'words' (each word aloud, Speak just finishes)
 const wordsMode = () => settings.speakMode === 'words';
+// How many separate pieces of this sentence have been said out loud so far (words mode)
+let spokenPieces = 0;
 function echoWord(w) {
   const word = (w || '').replace(/[?.!,]+$/, '');
   if (!word) return;
-  if (settings.speakMode === 'both') say(word, { quiet: true });
-  else if (wordsMode()) say(word);
+  if (settings.speakMode === 'both') say(word, { quiet: true, queue: true });
+  else if (wordsMode()) { say(word, { queue: true }); spokenPieces++; }
 }
-function commitPartial(echo) {
+// lastFix: the autocorrect just made, so Delete right after can put back what he typed; rejectedFix: a word he put back
+let lastFix = null, rejectedFix = '';
+function commitPartial(echo, fix) {
   if (!state.partial) return;
-  const w = state.partial;
+  let w = state.partial;
+  const punct = (w.match(/[?.!,]+$/) || [''])[0];
+  const better = fix ? corrected(punct ? w.slice(0, -punct.length) : w) : null;
+  if (better) {
+    lastFix = { at: state.words.length + 1, typed: punct ? w.slice(0, -punct.length) : w, fixed: (DISPLAY[better] || better) + punct };
+    w = lastFix.fixed;
+  }
   state.words.push(w);
   state.partial = '';
+  rejectedFix = '';
   if (echo) echoWord(w);
 }
 function speakCurrent() {
-  commitPartial(wordsMode());
+  const typedLast = !!state.partial;
+  commitPartial(false, true);
+  lastFix = null;
   if (!state.words.length) { if (lastSaid) say(lastSaid); render(); return; }
   const text = formatSentence(state.words);
+  // Words mode has already said each piece; the whole sentence follows in one smooth go, unless one piece was all of it
   if (!wordsMode()) say(text);
+  else if (typedLast || spokenPieces !== 1) say(text, { queue: true });
   record(text);
-  state.words = []; state.partial = '';
+  state.words = []; state.partial = ''; spokenPieces = 0;
   render();
 }
 function speakWhole(text) {
   say(text);
   record(text);
-  state.words = []; state.partial = '';
+  state.words = []; state.partial = ''; spokenPieces = 0; lastFix = null;
   render();
 }
 function tapWord(item) {
+  lastFix = null;
+  if (item.say) { speakWhole(item.say); return; }
   if (item.typed) { commitPartial(true); render(); return; }
   state.partial = '';
-  const w = DISPLAY[item.k] || item.k;
-  state.words.push(w);
-  echoWord(w);
+  const ws = (item.words || [item.k]).map(k => DISPLAY[k] || k);
+  ws.forEach(w => state.words.push(w));
+  echoWord(ws.join(' '));
   render();
 }
 function quickAnswer(text) {
@@ -1743,13 +1911,17 @@ function excuseMe() {
   setTimeout(() => say('Excuse me'), 1100);
 }
 function tapKey(k) {
+  const fix = lastFix;
+  lastFix = null;
   if (k === 'back') {
     if (state.partial) state.partial = state.partial.slice(0, -1);
+    // Right after an autocorrect, Delete puts back exactly what he typed and leaves it alone from then on
+    else if (fix && state.words.length === fix.at && state.words[fix.at - 1] === fix.fixed) { state.words.pop(); state.partial = fix.typed; rejectedFix = key(fix.typed); }
     else if (state.words.length) state.partial = state.words.pop();
   } else if (k === 'space') {
-    commitPartial(true);
+    commitPartial(true, true);
   } else if (k === '?' || k === '.' || k === ',') {
-    if (state.partial) { state.partial += k; commitPartial(true); }
+    if (state.partial) { state.partial += k; commitPartial(true, true); }
     else if (state.words.length) { const j = state.words.length - 1; state.words[j] = state.words[j].replace(/[?.!,]+$/, '') + k; }
   } else {
     state.partial += k;
@@ -1757,13 +1929,14 @@ function tapKey(k) {
   render();
 }
 function deleteWord() {
+  lastFix = null;
   if (state.partial) state.partial = '';
   else state.words.pop();
   render();
 }
 function clearAll() {
   const had = state.words.length || state.partial;
-  state.words = []; state.partial = '';
+  state.words = []; state.partial = ''; spokenPieces = 0; lastFix = null;
   render();
   if (!had) return;
   const card = $('#msgCard');
@@ -1784,7 +1957,7 @@ function guarded(id) {
 
 // ---------- Rendering ----------
 const SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>';
-let slots = 8;
+let slots = 8, gridCols = 4;
 let currentWords = [];
 let currentChips = [];
 
@@ -1832,21 +2005,43 @@ function render() {
 
   // words
   const grid = $('#words');
-  currentWords = predict(slots);
+  const fresh = !state.words.length && !state.partial;
+  if (fresh) spokenPieces = 0;
+  // Start screen: word starters on top, and (when there's room) a bottom row of whole sentences for right now
+  const momentRow = fresh && LM.ready && slots >= gridCols * 3 ? gridCols : 0;
+  currentWords = predict(slots - momentRow);
+  if (momentRow) currentWords = currentWords.concat(momentTiles(momentRow, currentChips));
+  currentWords = steadyOrder(currentWords);
+  const hero = currentWords.length > 0 && currentWords[0].hero;
   const btns = grid.children;
   while (btns.length < slots) { const b = document.createElement('button'); b.className = 'w'; grid.appendChild(b); }
   while (btns.length > slots) grid.removeChild(grid.lastChild);
-  const atStart = state.words.length === 0;
   for (let j = 0; j < slots; j++) {
     const b = btns[j], it = currentWords[j];
     b.dataset.idx = j;
-    if (!it) { b.disabled = true; b.textContent = ''; b.removeAttribute('data-pos'); b.className = 'w'; continue; }
+    // The double-width top guess takes two places, so the last button steps aside
+    if (!it) { b.disabled = true; b.textContent = ''; b.removeAttribute('data-pos'); b.className = hero && j === slots - 1 ? 'w gone' : 'w'; continue; }
     b.disabled = false;
     b.textContent = it.label;
-    b.className = 'w' + (it.typed ? ' typed' : '') + (atStart && !state.partial && j < 4 ? ' start' : '');
+    b.className = 'w' + (it.typed ? ' typed' : '') + (fresh && j < 4 ? ' start' : '') + (it.hero ? ' hero' : '')
+      + (it.say ? ' say' : '') + (!it.say && it.label.length > (it.hero ? 22 : 12) ? ' long' : '');
     const pos = POS[it.k];
-    if (pos && !it.typed) b.dataset.pos = pos; else b.removeAttribute('data-pos');
+    if (pos && !it.typed && !it.say) b.dataset.pos = pos; else b.removeAttribute('data-pos');
   }
+}
+// While he keeps typing the same word, a tile that is still offered stays where it was, so he doesn't have to
+// find it again after every letter. The top guess is always first and the word exactly as typed is always last.
+let slotMemo = { at: -1, pos: new Map() };
+function steadyOrder(items) {
+  if (!state.partial) { slotMemo = { at: -1, pos: new Map() }; return items; }
+  if (slotMemo.at !== state.words.length) slotMemo = { at: state.words.length, pos: new Map() };
+  const head = items.length && items[0].hero ? 1 : 0, tail = items.length > head && items[items.length - 1].typed ? 1 : 0;
+  const mid = items.slice(head, items.length - tail);
+  const placed = new Array(mid.length).fill(null), rest = [];
+  mid.forEach(it => { const s = slotMemo.pos.get(it.label); if (s !== undefined && s < placed.length && !placed[s]) placed[s] = it; else rest.push(it); });
+  for (let s = 0; s < placed.length; s++) if (!placed[s]) placed[s] = rest.shift();
+  slotMemo.pos = new Map(placed.map((it, s) => [it.label, s]));
+  return items.slice(0, head).concat(placed, items.slice(items.length - tail));
 }
 
 function layoutWords() {
@@ -1858,7 +2053,7 @@ function layoutWords() {
   const rows = Math.max(1, Math.min(4, Math.floor((h + 10) / (rowH + 10))));
   const n = cols * rows;
   grid.style.setProperty('--cols', cols);
-  if (n !== slots) { slots = n; render(); }
+  if (n !== slots || cols !== gridCols) { slots = n; gridCols = cols; render(); }
 }
 
 function buildKeyboard() {
@@ -3221,7 +3416,7 @@ $('#app').addEventListener('click', e => {
 $('#words').addEventListener('click', e => {
   const b = e.target.closest('.w'); if (!b || b.disabled) return;
   const it = currentWords[Number(b.dataset.idx)]; if (!it) return;
-  if (!guarded('w' + b.dataset.idx + it.k)) return;
+  if (!guarded('w' + b.dataset.idx + it.label)) return;
   tapWord(it);
 });
 $('#kb').addEventListener('click', e => {
@@ -3604,7 +3799,7 @@ $('#syncNow').addEventListener('click', async () => {
 // ---------- Automatic updates ----------
 // version.json names the newest build. When it changes, the app reloads itself, but only after he has left it alone
 // for a few minutes and nothing is open, so the screen never changes under his finger. His sentence-in-progress is kept.
-const BUILD = '2026-11-16.8';
+const BUILD = '2026-12-12.1';
 let updateReady = false;
 async function checkForUpdate() {
   if (!navigator.onLine) return;
