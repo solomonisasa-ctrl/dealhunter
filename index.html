@@ -328,6 +328,28 @@ svg { flex: none; }
 #openCheckin { --tile: linear-gradient(180deg, #ffb340, #ff8c00); }
 #openPractice { --tile: linear-gradient(180deg, #c86dd7, #9b3dcc); }
 #openTv { --tile: linear-gradient(180deg, #5ac8fa, #0a7aff); }
+#openStory { --tile: linear-gradient(180deg, #d9a05b, #96591c); }
+
+/* My Story: his own keyboard and words, with the question on top. Only what helps him write stays on screen. */
+.story-q, .story-bar, .speak .save-ic { display: none; }
+/* The card keeps one height whatever the question's length, so the word tiles below keep both their rows */
+#app.story .msg-card { height: calc(148px * var(--s)); }
+#app.story .story-q { display: block; flex: none; padding: 13px 20px 3px; color: var(--accent-ink); font-family: var(--font-display); font-size: calc(1.32rem * var(--s)); font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; text-wrap: pretty; }
+#app.story .story-q small { display: block; margin-bottom: 2px; color: var(--muted); font-size: 0.86rem; font-weight: 700; letter-spacing: 0.02em; }
+#app.story .msg-meta, #app.story #answers, #app.story #again, #app.story #show, #app.story #allPhrases, #app.story .chip-tools, #app.story #clear, #app.story .speak svg:not(.save-ic) { display: none; }
+#app.story .story-bar { display: flex; }
+#app.story .speak .save-ic { display: block; }
+#app.story .col { grid-template-rows: 1fr; }
+#app.story .msg { flex: 1; height: auto; min-height: 0; padding-bottom: 8px; font-size: calc(1.5rem * var(--s)); font-weight: 550; letter-spacing: -0.01em; line-height: 1.25; }
+.chip.story { flex: 1 1 0; min-width: 0; max-width: none; justify-content: center; padding: 0 16px; }
+.story-view { max-width: 900px; }
+.story-view .q { margin: 0 0 12px; color: var(--accent-ink); font-family: var(--font-display); font-size: calc(1.5rem * var(--s)); font-weight: 700; line-height: 1.2; }
+.story-view .t { margin: 0; padding: 22px 26px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); font-size: calc(1.55rem * var(--s)); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.story-list { display: grid; gap: 12px; }
+.story-list button { display: grid; gap: 6px; width: 100%; padding: 18px 22px; border: 0; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); text-align: left; }
+.story-list b { color: var(--accent-ink); font-size: calc(1.15rem * var(--s)); line-height: 1.25; }
+.story-list span { font-size: calc(1.3rem * var(--s)); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.story-list small { color: var(--muted); font-size: 0.95rem; }
 
 /* Grocery list */
 .quick-items { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -510,6 +532,7 @@ svg { flex: none; }
 }
 @media (max-width: 820px) and (min-width: 600px) {
   .actions { grid-template-columns: 1.5fr 1fr 1fr 1fr; }
+  #app.story .actions { grid-template-columns: 1.5fr 1fr 1fr; }
   .col { display: contents; }
 }
 /* Short screens (iPad landscape, laptops): tighten everything around the word grid */
@@ -545,11 +568,13 @@ svg { flex: none; }
   <div class="top">
     <div class="msg-card" id="msgCard">
       <div class="msg-meta"><span class="badge" id="badge"></span></div>
+      <div class="story-q" id="storyQ"></div>
       <div class="msg" id="msg" aria-live="polite"></div>
     </div>
     <div class="actions">
       <button class="speak" id="speak" aria-label="Speak the sentence">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5v5h3.8l4.7 4V5.5l-4.7 4z" fill="currentColor" stroke="none"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6"/><path class="wave" d="M18.3 6.3a8 8 0 0 1 0 11.4"/></svg>
+        <svg class="save-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
         <span id="speakLabel">Speak</span>
       </button>
       <div class="col">
@@ -570,7 +595,7 @@ svg { flex: none; }
   </div>
 
   <div class="status">
-    <div class="answers">
+    <div class="answers" id="answers">
       <button class="ans yes" data-say="Yes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Yes</button>
       <button class="ans no" data-say="No"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>No</button>
       <button class="ans" data-say="Maybe">Maybe</button>
@@ -580,6 +605,14 @@ svg { flex: none; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
         Excuse me
       </button>
+    </div>
+    <div class="answers story-bar" id="storyBar">
+      <button class="ans" data-story="back">Back to talking</button>
+      <button class="ans" data-story="hear">Hear the question</button>
+      <button class="ans" data-story="read">Read it back</button>
+      <button class="ans" data-story="skip">Another question</button>
+      <button class="ans" data-story="prev">Last question</button>
+      <button class="ans" data-story="list">My stories</button>
     </div>
     <div class="tools">
       <span class="battery" id="battery" hidden></span>
@@ -817,6 +850,23 @@ svg { flex: none; }
     </section>
 
     <section>
+      <h2>His stories</h2>
+      <p id="storyInfo"></p>
+      <label for="askDad">Questions from the family, one per line. He gets these first. Start with a name so he knows who is asking.
+        <textarea id="askDad" rows="4" placeholder="Sam: What did you do the day I was born?"></textarea>
+      </label>
+      <div class="row-btns">
+        <button class="btn primary" id="saveAsk">Save questions</button>
+        <button class="btn" id="storyExport">Save a copy of his stories</button>
+        <button class="btn" id="storyCopy">Copy all as text</button>
+        <button class="btn" id="storyImport">Load a saved copy</button>
+        <input type="file" id="storyFile" accept=".html,text/html" hidden>
+      </div>
+      <p class="fam-note" id="storySetStatus"></p>
+      <p>His stories live only on this device, and are never sent through ntfy. Save a copy now and then: it opens as a page you can read or print, and can be loaded back in here.</p>
+    </section>
+
+    <section>
       <h2>Word colors</h2>
       <p>The stripe under each word follows the color code speech therapists use, so the same kind of word is always the same color.</p>
       <div class="legend">
@@ -930,6 +980,10 @@ svg { flex: none; }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 22h8M12 18v4"/></svg>
         <span>TV remote</span><small>Talks to the Echo in his room</small>
       </button>
+      <button class="tile" id="openStory">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 4.8 7 4.2 3 4.5v13.7c4-.3 7 .3 9 2 2-1.7 5-2.3 9-2V4.5c-4-.3-7 .3-9 2z"/><path d="M12 6.5v13.7"/></svg>
+        <span>My story</span><small id="storyNote"></small>
+      </button>
     </div>
   </div>
 </div>
@@ -960,9 +1014,30 @@ svg { flex: none; }
     <div class="checkin-done" id="checkinDone" hidden>
       <p id="checkinSummary"></p>
       <button class="btn primary big" data-close>Done</button>
+      <button class="btn big" id="checkinStory">Answer a story question</button>
     </div>
     <div class="history" id="checkinHistory"></div>
   </div>
+</div>
+
+<div class="screen" id="storyView" hidden>
+  <div class="screen-head"><h2 id="storyViewTitle">Saved</h2><button class="btn big" data-close>Back to talking</button></div>
+  <div class="screen-body">
+    <div class="story-view"><p class="q" id="storyViewQ"></p><p class="t" id="storyViewText"></p></div>
+    <div class="screen-actions">
+      <button class="btn primary big" id="storyNext">Next question</button>
+      <button class="btn big" id="storySend">Send to family</button>
+      <button class="btn big" id="storyRead">Read it out loud</button>
+      <button class="btn big" id="storyMore">Add more</button>
+      <button class="btn big" id="storyAll">My stories</button>
+      <span class="screen-status" id="storyStatus"></span>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="storyList" hidden>
+  <div class="screen-head"><h2 id="storyListTitle">My stories</h2><div class="board-add"><button class="btn big" id="storyListNext">Answer a question</button><button class="btn primary big" data-close>Back to talking</button></div></div>
+  <div class="screen-body"><div class="story-list" id="storyItems"></div></div>
 </div>
 
 <div class="screen" id="tv" hidden>
@@ -1204,7 +1279,9 @@ BOOST = remoteBoost;
 
 const saveSettings = () => LS.set('dv.settings', settings);
 const saveLearn = () => LS.set('dv.learn', learn);
-const saveDraft = () => LS.set('dv.draft', state);
+const saveDraft = () => { if (storyOn) saveStoryDraft(); else LS.set('dv.draft', state); };
+// True while the board is in My Story: what he types is a story, kept apart from what he is saying
+let storyOn = false;
 
 // A private setup link (#setup=...) carries his names and phrases so they never live in the public code
 const CODE_RE = /^[A-Za-z0-9_-]{8,64}$/;
@@ -1236,6 +1313,7 @@ function applySetupObject(d) {
   if (typeof d.name === 'string') settings.name = d.name.trim().slice(0, 40);
   if (Array.isArray(d.events)) settings.events = d.events.filter(e => e && /^\d{2}-\d{2}$/.test(e.md) && typeof e.title === 'string');
   ['vmToken', 'vmSpeakers', 'vmLoud', 'vmNormal', 'poUser', 'poToken', 'tvName', 'theme', 'speakMode'].forEach(k => { if (typeof d[k] === 'string' && d[k]) settings[k] = d[k].slice(0, 200); });
+  if (Array.isArray(d.askDad)) settings.askDad = Array.from(new Set((settings.askDad || []).concat(d.askDad.filter(s => typeof s === 'string' && s.trim()))));
   if (Array.isArray(d.removedPhrases)) settings.removedPhrases = Array.from(new Set((settings.removedPhrases || []).concat(d.removedPhrases.filter(s => typeof s === 'string'))));
   LS.set('dv.settings', settings);
 }
@@ -1311,6 +1389,7 @@ function buildWordIndex() {
   const all = new Set(VOCAB);
   if (LM.ready) for (const k of LM.lex.keys()) all.add(k);
   for (const k in learn.uni) all.add(k);
+  if (storyOn) for (const k in storyLearn.uni) all.add(k);
   WORDS = Array.from(all).filter(Boolean).sort();
   BY_FIRST = {};
   for (const w of WORDS) (BY_FIRST[w[0]] || (BY_FIRST[w[0]] = [])).push(w);
@@ -1328,6 +1407,13 @@ function buildPersonal() {
   PERS = new Map(); PERS_UNI = new Map(); PERS_UNI_T = 0;
   const put = (ctx, w, c) => { if (!w) return; let m = PERS.get(ctx); if (!m) PERS.set(ctx, m = new Map()); m.set(w, (m.get(w) || 0) + c); };
   const putUni = (w, c) => { if (w) { PERS_UNI.set(w, (PERS_UNI.get(w) || 0) + c); PERS_UNI_T += c; } };
+  if (storyOn) {
+    // Requests ("Can you bring me") are no help in a story: use his earlier stories and the way stories open instead
+    for (const ctx in storyLearn.bi) for (const w in storyLearn.bi[ctx]) put(ctx, w, STORY_WEIGHT * storyLearn.bi[ctx][w]);
+    for (const w in storyLearn.uni) putUni(w, STORY_WEIGHT * storyLearn.uni[w]);
+    for (const w in learn.uni) putUni(w, learn.uni[w]);
+    storyOpenings().forEach(p => { const t = normSentence(p).split(' ').filter(Boolean); t.forEach((w, i) => { const [c1, c2] = contexts(t, i); put(c1, w, STORY_WEIGHT); if (c2) put(c2, w, STORY_WEIGHT); putUni(w, STORY_WEIGHT); }); });
+  } else {
   for (const ctx in learn.bi) for (const w in learn.bi[ctx]) put(ctx, w, 3 * learn.bi[ctx][w]);
   for (const w in learn.uni) putUni(w, 3 * learn.uni[w]);
   settings.phrases.forEach(p => {
@@ -1335,6 +1421,7 @@ function buildPersonal() {
     t.forEach((w, i) => { const [c1, c2] = contexts(t, i); put(c1, w, 2); if (c2) put(c2, w, 2); putUni(w, 2); });
   });
   for (const ctx in BOOST) { const list = boostList(ctx); if (list) list.forEach((d, j) => put(ctx, key(d), Math.max(3, 8 - j * 0.25))); }
+  }
   settings.myWords.forEach(w => putUni(key(w), 4));
   PERS_T = new Map();
   for (const [ctx, m] of PERS) { let t = 0; for (const v of m.values()) t += v; PERS_T.set(ctx, t); }
@@ -1402,9 +1489,22 @@ function prefixMatches(p) {
   return out;
 }
 
+// The words the next one follows on from: everything typed, or in a story only the current sentence
+function sentenceKeys() {
+  let from = 0;
+  if (storyOn) state.words.forEach((w, j) => { if (/[.?!]$/.test(w)) from = j + 1; });
+  return state.words.slice(from).map(key).filter(Boolean);
+}
+// How much each storytelling sentence, and each sentence of his own, counts against the everyday requests in the model.
+// Measured: 2 is best. At 3 a single example is enough for nextAfter() to glue words into one tile, hiding the plain word.
+const STORY_WEIGHT = 2;
+const STORY_STARTS = ['i', 'we', 'my', 'it', 'he', 'she', 'they', 'the'];
+const STORY_WORDS = new Set("was were had went used would remember loved lived came took made told gave got saw said knew thought felt found left ran sat walked worked played wanted looked called bought kept lost asked started never always father mother brother sister uncle aunt cousin friend friends house street school village city car years old then because when after before".split(' '));
+const REQUEST_WORDS = new Set('can could please need want is are do does will you your'.split(' '));
+const lean = k => !storyOn ? 1 : STORY_WORDS.has(k) ? 2 : REQUEST_WORDS.has(k) ? 0.35 : 1;
 function predict(n) {
   if (!LM.ready) return predictLegacy(n);
-  const kw = state.words.map(key).filter(Boolean);
+  const kw = sentenceKeys();
   const i = kw.length;
   const [c1, c2] = contexts(kw, i);
   const partial = key(state.partial);
@@ -1412,10 +1512,11 @@ function predict(n) {
   // A very common word that never follows this word in thousands of everyday sentences ("I what", "I with") is
   // almost certainly wrong there, while a rare word that hasn't been seen is just rare, so only common ones are held back
   const ctxB = LM.bi.get(c1), ctxP = PERS.get(c1), ctxT = c2 && LM.tri.get(c2);
-  const known = (ctxB ? ctxB.total : 0) + (ctxP ? PERS_T.get(c1) : 0) > 40;
+  // (not in a story, which goes places everyday sentences never do)
+  const known = !storyOn && (ctxB ? ctxB.total : 0) + (ctxP ? PERS_T.get(c1) : 0) > 40;
   const fit = k => !known || (ctxB && ctxB.m.has(k)) || (ctxP && ctxP.has(k)) || (ctxT && ctxT.m.has(k)) || !((LM.rank.get(k) ?? 1e9) < 400) ? 1 : 0.05;
   if (partial) {
-    for (const [k, cost] of prefixMatches(partial)) scored.push([k, prob(k, c1, c2) * fit(k) * Math.exp(-2.3 * cost)]);
+    for (const [k, cost] of prefixMatches(partial)) scored.push([k, prob(k, c1, c2) * fit(k) * lean(k) * Math.exp(-2.3 * cost)]);
   } else {
     const cands = new Set();
     const addKeys = (base, ctx) => { const b = base.get(ctx); if (b) for (const k of b.m.keys()) cands.add(k); const p = PERS.get(ctx); if (p) for (const k of p.keys()) cands.add(k); };
@@ -1423,7 +1524,7 @@ function predict(n) {
     addKeys(LM.bi, c1);
     let j = 0;
     for (const k of LM.uni.m.keys()) { cands.add(k); if (++j >= 80) break; }
-    for (const k of cands) if (k !== kw[i - 1]) scored.push([k, prob(k, c1, c2) * fit(k)]);
+    for (const k of cands) if (k !== kw[i - 1]) scored.push([k, prob(k, c1, c2) * fit(k) * lean(k)]);
   }
   scored.sort((a, b) => b[1] - a[1]);
   // Between words, long-shot guesses are left out: a few likely tiles are quicker to read than a full grid of filler
@@ -1435,7 +1536,8 @@ function predict(n) {
   }
   let list = scored.map(s => s[0]);
   const fresh = i === 0 && !partial;
-  if (fresh) list = PINNED_STARTS.concat(list.filter(k => !PINNED_STARTS.includes(k)));
+  const pinned = storyOn ? STORY_STARTS : PINNED_STARTS;
+  if (fresh) list = pinned.concat(list.filter(k => !pinned.includes(k)));
   // Tiles carry the words that reliably come next, so one tap adds two or three words ("Thank you", "Can I have").
   // When the app is fairly sure of the word he is on, its likeliest continuations get tiles of their own too.
   const sum = scored.reduce((a, s) => a + s[1], 0);
@@ -1449,7 +1551,7 @@ function predict(n) {
     items.push({ k: ws[0], words: ws.length > 1 ? ws : null, label: i === 0 ? cap(label) : label });
   };
   list.slice(0, n).forEach((k, r) => {
-    if (fresh && PINNED_STARTS.includes(k)) { push([k]); return; }
+    if (fresh && pinned.includes(k)) { push([k]); return; }
     if (r === 0 && sure) {
       const ext = extendChunk(kw, [k], 3, 0.55);
       const alts = nextAfter(kw.concat(k));
@@ -1505,8 +1607,8 @@ function extendChunk(keys, start, max, share) {
 function corrected(typed) {
   const p = key(typed);
   if (!LM.ready || p.length < 3 || p === rejectedFix) return null;
-  if (LM.lex.has(p) || RANK.has(p) || (learn.uni[p] || 0) >= 2) return null;
-  const kw = state.words.map(key).filter(Boolean);
+  if (LM.lex.has(p) || RANK.has(p) || (learn.uni[p] || 0) >= 2 || (storyOn && storyLearn.uni[p])) return null;
+  const kw = sentenceKeys();
   const [c1, c2] = contexts(kw, kw.length);
   const max = p.length >= 5 ? 1.6 : 1.0;
   let best = null, bestScore = 0;
@@ -1522,7 +1624,7 @@ function corrected(typed) {
 
 // Used only until lm.json has loaded (or if it can't load)
 function predictLegacy(n) {
-  const kw = state.words.map(key).filter(Boolean);
+  const kw = sentenceKeys();
   const i = kw.length;
   const [c1, c2] = contexts(kw, i);
   const sc = new Map();
@@ -1852,7 +1954,7 @@ const wordsMode = () => settings.speakMode === 'words';
 let spokenPieces = 0;
 function echoWord(w) {
   const word = (w || '').replace(/[?.!,]+$/, '');
-  if (!word) return;
+  if (!word || storyOn) return;   // stories are written quietly; Read it back says them
   if (settings.speakMode === 'both') say(word, { quiet: true, queue: true });
   else if (wordsMode()) { say(word, { queue: true }); spokenPieces++; }
 }
@@ -1873,6 +1975,7 @@ function commitPartial(echo, fix) {
   if (echo) echoWord(w);
 }
 function speakCurrent() {
+  if (storyOn) { saveStory(); return; }
   const typedLast = !!state.partial;
   commitPartial(false, true);
   lastFix = null;
@@ -1935,6 +2038,7 @@ function deleteWord() {
   render();
 }
 function clearAll() {
+  if (storyOn) return;   // one stray tap must never wipe a story
   const had = state.words.length || state.partial;
   state.words = []; state.partial = ''; spokenPieces = 0; lastFix = null;
   render();
@@ -1967,15 +2071,15 @@ function render() {
   msg.textContent = '';
   // An empty sentence always looks empty, so he can see that Clear worked (Say again still has the last one)
   if (!state.words.length && !state.partial) {
-    const h = document.createElement('span'); h.className = 'hint'; h.textContent = 'Tap a word or start typing';
+    const h = document.createElement('span'); h.className = 'hint'; h.textContent = storyOn ? 'Start anywhere. One sentence is plenty.' : 'Tap a word or start typing';
     msg.appendChild(h);
   } else {
-    let text = state.words.map(w => DISPLAY[key(w)] && !/[?.!,]$/.test(w) ? DISPLAY[key(w)] : w).join(' ');
+    let text = storyOn ? storyText(state.words) : state.words.map(w => DISPLAY[key(w)] && !/[?.!,]$/.test(w) ? DISPLAY[key(w)] : w).join(' ');
     if (text) text = cap(text);
     msg.appendChild(document.createTextNode(text + (text && state.partial ? ' ' : '')));
     if (state.partial) {
       const p = document.createElement('span'); p.className = 'partial';
-      p.textContent = state.words.length ? state.partial : cap(state.partial);
+      p.textContent = state.words.length && !(storyOn && /[.?!]$/.test(text)) ? state.partial : cap(state.partial);
       msg.appendChild(p);
     }
     msg.scrollTop = msg.scrollHeight;
@@ -1983,8 +2087,8 @@ function render() {
   const c = document.createElement('span'); c.className = 'caret'; msg.appendChild(c);
 
   $('#again').disabled = !lastSaid;
-  $('#speakLabel').textContent = wordsMode() ? 'Done' : 'Speak';
-  $('#speak').setAttribute('aria-label', wordsMode() ? 'Finish the sentence' : 'Speak the sentence');
+  $('#speakLabel').textContent = storyOn ? 'Save' : wordsMode() ? 'Done' : 'Speak';
+  $('#speak').setAttribute('aria-label', storyOn ? 'Save this story' : wordsMode() ? 'Finish the sentence' : 'Speak the sentence');
   $('#tellHouse').hidden = !vmReady();
   $('#sendPhone').hidden = !(poReady() || phonesReady());
 
@@ -1992,7 +2096,9 @@ function render() {
   const chips = $('#chips');
   chips.textContent = '';
   // As many suggestions as fit at a readable size (about 250px each)
-  currentChips = completions(Math.max(1, Math.min(3, Math.floor((chips.clientWidth + 10) / 250))));
+  if (storyOn) renderStoryChips(chips);
+  else currentChips = completions(Math.max(1, Math.min(3, Math.floor((chips.clientWidth + 10) / 250))));
+  if (!storyOn)
   currentChips.forEach((t, idx) => {
     const b = document.createElement('button');
     b.className = 'chip suggest';
@@ -2008,7 +2114,7 @@ function render() {
   const fresh = !state.words.length && !state.partial;
   if (fresh) spokenPieces = 0;
   // Start screen: word starters on top, and (when there's room) a bottom row of whole sentences for right now
-  const momentRow = fresh && LM.ready && slots >= gridCols * 3 ? gridCols : 0;
+  const momentRow = fresh && !storyOn && LM.ready && slots >= gridCols * 3 ? gridCols : 0;
   currentWords = predict(slots - momentRow);
   if (momentRow) currentWords = currentWords.concat(momentTiles(momentRow, currentChips));
   currentWords = steadyOrder(currentWords);
@@ -2553,6 +2659,7 @@ function openSettings() {
   $('#events').value = eventsText();
   updateTheme();
   renderAlertSettings(); alertStatus('');
+  renderStorySettings();
   applyScale(); renderPhraseList(); renderLearnInfo();
   $('#resetRow').hidden = false; $('#confirmRow').hidden = true;
   $('#settings').hidden = false;
@@ -2825,13 +2932,15 @@ const todayStr = () => new Date().toLocaleDateString('en-CA');
 function openScreen(id) { document.querySelectorAll('.screen').forEach(s => { s.hidden = s.id !== id; }); }
 function closeScreens() { stopListening(); document.querySelectorAll('.screen').forEach(s => { s.hidden = true; }); }
 const anyOverlayOpen = () => ['#settings', '#board', '#alertOverlay', '#showOverlay', '#inbox', '#pairSheet'].some(s => !$(s).hidden)
-  || Array.from(document.querySelectorAll('.screen')).some(s => !s.hidden);
+  || storyOn || Array.from(document.querySelectorAll('.screen')).some(s => !s.hidden);
 function openMore() {
   const g = groceryData().items.length;
   $('#groceryCount').textContent = g ? g + ' item' + (g === 1 ? '' : 's') + ' on the list' : 'Nothing on the list yet';
   $('#checkinNote').textContent = LS.get('dv.checkinState', {}).done === todayStr() ? 'Done today' : 'Not done today';
   const p = practiceStats();
   $('#practiceNote').textContent = p.tries ? p.tries + (p.tries === 1 ? ' try' : ' tries') + ' today' : 'Not practiced today';
+  const sn = storyData().length;
+  $('#storyNote').textContent = storyHasDraft() ? 'You are in the middle of one' : sn ? sn + (sn === 1 ? ' story' : ' stories') + ' so far' : 'A question is waiting';
   openScreen('moreMenu');
 }
 
@@ -2895,6 +3004,304 @@ function sendGrocery() {
       ? 'Sent at ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Clear the list once someone has it.'
       : rs.includes('offline') ? 'No internet right now. Not sent.' : 'Could not send. Check the alert settings.';
   });
+}
+
+// ---------- My story ----------
+// One question at a time, chosen to bring back a particular memory. Questions live in stories.json (made by
+// tools/build_stories.py). He is never asked the same one twice, and neighbors never come from the same part of his
+// life, share a subject, or open with the same words. Stories stay on this device; he decides which ones to send.
+let STORIES = { themes: [], follow: [] };
+let storyOpen = [];
+const storyOpenings = () => storyOpen;
+const storyLearn = Object.assign({ bi: {}, uni: {} }, LS.get('dv.storyLearn', {}));
+const storyData = () => { const d = LS.get('dv.stories', []); return Array.isArray(d) ? d.filter(x => x && typeof x.text === 'string' && typeof x.q === 'string') : []; };
+const storyState = () => Object.assign({ cur: null, prev: null, asked: {}, recent: [], sinceFollow: 0 }, LS.get('dv.storyState', {}));
+const storyDrafts = () => LS.get('dv.storyDrafts', {});
+let storyEdit = '', storyTalk = null, storyShown = '';
+async function loadStories() {
+  try {
+    STORIES = await (await fetch('stories.json', { cache: 'no-cache' })).json();
+    storyOpen = STORIES.themes.flatMap(t => t.q.flatMap(q => q[3])).concat(STORIES.follow.flatMap(f => f[3])).concat(STORIES.talk || []);
+  } catch (e) { setTimeout(loadStories, 60000); }
+}
+// A failed save must never look like a good one: these are words he worked hard for
+function storeStories(list) {
+  const json = JSON.stringify(list);
+  try { localStorage.setItem('dv.stories', json); return localStorage.getItem('dv.stories') === json; } catch (e) { return false; }
+}
+
+// Family questions: "Sam: What did you do the day I was born?"
+const askId = q => 'ask-' + normSentence(q);
+function askList() {
+  return (Array.isArray(settings.askDad) ? settings.askDad : []).map(l => {
+    const m = /^([^:?]{1,24}):\s*(.+)$/.exec(l.trim());
+    const q = m ? m[2] : l.trim();
+    return { id: askId(q), q, by: m ? m[1].trim() + ' asks' : 'Your family asks', starts: ['I remember', 'It was'], th: 'ask', d: 1 };
+  }).filter(x => x.q);
+}
+const STORY_STOP = new Set('about after again always anyone because before being could everybody everyone first from have into like more most much never nobody only other remember somebody someone something still than that their them then there they thing think this time used very want were what when where which while with would your yours years people person made make best'.split(' '));
+const subjects = q => normSentence(q).split(' ').filter(w => w.length > 3 && !STORY_STOP.has(w)).map(w => w.replace(/(ing|ed|es|s)$/, ''));
+const opening = q => normSentence(q).split(' ').slice(0, 2).join(' ');
+function pickStory(st) {
+  const fresh = q => !st.asked[q.id];
+  const ask = askList().filter(fresh);
+  if (ask.length) return ask[0];
+  // Something he mentioned himself is the best lead, but not every time
+  if (st.sinceFollow >= 3) {
+    const said = new Set(normSentence(storyData().map(s => s.text).join(' ')).split(' '));
+    const f = STORIES.follow.find(x => !st.asked[x[0]] && x[1].some(w => said.has(w)));
+    if (f) return { id: f[0], q: f[2], starts: f[3], th: 'follow', d: 2 };
+  }
+  const all = STORIES.themes.flatMap(t => t.q.map(q => ({ id: q[0], d: q[1], q: q[2], starts: q[3], th: t.key, size: t.q.length })));
+  let left = all.filter(fresh);
+  // Everything asked: bring back the ones he passed on, and after that he picks the subject
+  if (!left.length) left = all.filter(q => st.asked[q.id] === 'skip' && !st.recent.some(r => r.id === q.id));
+  if (!left.length) return { id: 'free-' + Date.now(), q: 'What has been on your mind that you would like to write down?', starts: ['I was thinking about', 'I remember'], th: 'free', d: 1 };
+  const n = Object.keys(st.asked).length, rec = st.recent;
+  const themes = new Set(rec.slice(-8).map(r => r.th)), heads = new Set(rec.slice(-2).map(r => opening(r.q)));
+  const subj = new Set(rec.slice(-12).flatMap(r => subjects(r.q)));
+  const tender = rec.slice(-7).some(r => r.d === 3);
+  const rules = [q => q.d <= (n < 8 ? 1 : tender ? 2 : 3), q => !themes.has(q.th), q => !subjects(q.q).some(w => subj.has(w)), q => !heads.has(opening(q.q))];
+  // Keep every rule while there is a choice; near the end of the list let go of the least important one first
+  let pool = [];
+  for (let k = rules.length; k >= 0 && !pool.length; k--) pool = left.filter(q => rules.slice(0, k).every(r => r(q)));
+  // Spread evenly over the parts of his life, with some luck so the order is never predictable
+  const used = {};
+  all.forEach(q => { if (st.asked[q.id]) used[q.th] = (used[q.th] || 0) + 1; });
+  const luck = {};
+  const score = q => (used[q.th] || 0) / q.size + (luck[q.th] = luck[q.th] ?? Math.random() * 0.25);
+  const low = Math.min(...pool.map(score));
+  pool = pool.filter(q => score(q) === low);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function currentStory() {
+  const st = storyState();
+  if (st.cur && st.cur.q) return st.cur;
+  if (!STORIES.themes.length && !askList().some(q => !st.asked[q.id])) return null;
+  st.cur = pickStory(st);
+  LS.set('dv.storyState', st);
+  return st.cur;
+}
+// Done with this question ('done' = answered, 'skip' = he wanted another one)
+function closeStoryQuestion(how) {
+  const st = storyState(), c = st.cur; if (!c) return;
+  st.asked[c.id] = how;
+  st.recent = st.recent.concat({ id: c.id, th: c.th, q: c.q, d: c.d }).slice(-14);
+  st.sinceFollow = c.th === 'follow' ? 0 : st.sinceFollow + 1;
+  st.prev = how === 'skip' ? c : null;
+  st.cur = null;
+  LS.set('dv.storyState', st);
+}
+
+const draftKey = () => storyEdit ? 'edit:' + storyEdit : (storyState().cur || {}).id;
+function saveStoryDraft() {
+  const k = draftKey(); if (!k) return;
+  const d = storyDrafts();
+  if (state.words.length || state.partial) d[k] = { words: state.words, partial: state.partial }; else delete d[k];
+  LS.set('dv.storyDrafts', d);
+}
+const storyHasDraft = () => { const c = storyState().cur; return !!(c && storyDrafts()[c.id]); };
+
+// Sentences in a story each get their capital letter
+function storyText(words) {
+  let start = true;
+  return words.map(w => {
+    const m = /^(.*?)([?.!,]*)$/.exec(w);
+    let t = (DISPLAY[key(m[1])] && key(m[1]) === m[1].toLowerCase() ? DISPLAY[key(m[1])] : m[1]) + m[2];
+    if (start) t = cap(t);
+    start = /[.?!]$/.test(t);
+    return t;
+  }).join(' ').trim();
+}
+function openStory(editId) {
+  const s = editId && storyData().find(x => x.id === editId);
+  const c = s || currentStory();
+  if (!c) { toast('The questions are still loading. Try again in a moment.'); return; }
+  closeScreens();
+  if (!storyOn) storyTalk = { words: state.words, partial: state.partial };
+  storyOn = true; storyEdit = s ? s.id : ''; lastActivity = Date.now(); lastFix = null;
+  const d = storyDrafts()[draftKey()];
+  state.words = d && Array.isArray(d.words) ? d.words : s ? s.text.split(/\s+/) : [];
+  state.partial = (d && d.partial) || '';
+  $('#app').classList.add('story');
+  const q = $('#storyQ'); q.textContent = '';
+  if (c.by) { const b = document.createElement('small'); b.textContent = c.by; q.appendChild(b); }
+  q.appendChild(document.createTextNode(c.q));
+  buildWordIndex(); buildPersonal();
+  render(); layoutWords();
+}
+// Back to his talking board, with whatever he was about to say still there. The story keeps its place.
+function leaveStory() {
+  if (!storyOn) return;
+  saveStoryDraft();
+  storyOn = false; storyEdit = ''; lastFix = null; spokenPieces = 0;
+  state.words = storyTalk ? storyTalk.words : []; state.partial = storyTalk ? storyTalk.partial : '';
+  storyTalk = null;
+  $('#app').classList.remove('story');
+  buildWordIndex(); buildPersonal();
+  render(); layoutWords();
+}
+// His voice comes first: a story left open doesn't keep the talking board away
+setInterval(() => { if (storyOn && Date.now() - lastActivity > 10 * 60000) leaveStory(); }, 30000);
+
+function trainStory(text) {
+  text.split(/[.?!]+/).forEach(line => {
+    const t = normSentence(line).split(' ').filter(Boolean);
+    t.forEach((w, i) => { const [c1, c2] = contexts(t, i); inc(storyLearn.bi, c1, w); if (c2) inc(storyLearn.bi, c2, w); storyLearn.uni[w] = (storyLearn.uni[w] || 0) + 1; });
+  });
+  LS.set('dv.storyLearn', storyLearn);
+}
+function saveStory() {
+  commitPartial(false, true);
+  let text = storyText(state.words);
+  if (!text) { toast('Write a little first'); render(); return; }
+  if (!/[.?!]$/.test(text)) text += '.';
+  const list = storyData(), k = draftKey();
+  let s = storyEdit && list.find(x => x.id === storyEdit), added = text;
+  if (s) { if (text.startsWith(s.text)) added = text.slice(s.text.length); s.text = text; s.upd = Date.now(); s.sent = false; }
+  else { const c = storyState().cur; s = { id: c.id, q: c.q, by: c.by || '', th: c.th, text, at: Date.now() }; list.push(s); }
+  if (!storeStories(list)) { render(); toast('Could not save. Your words are still here.'); return; }
+  trainStory(added);
+  const wasNew = !storyEdit;
+  if (wasNew) closeStoryQuestion('done');
+  state.words = []; state.partial = '';
+  leaveStory();
+  const d = storyDrafts(); delete d[k]; LS.set('dv.storyDrafts', d);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if (wasNew) warnIfLow();
+  showStory(s.id, wasNew ? (list.length === 1 ? 'Your first story is saved' : 'Story ' + list.length + ' is saved') : 'Saved');
+}
+// The list is meant to never end, so the family hears about it well before he runs out
+function warnIfLow() {
+  const st = storyState();
+  const left = STORIES.themes.reduce((n, t) => n + t.q.filter(q => !st.asked[q[0]]).length, 0);
+  if (!STORIES.themes.length || left > 40 || st.warned || !poReady()) return;
+  st.warned = true; LS.set('dv.storyState', st);
+  poSend({ title: "Dad's stories", message: 'Dad has about ' + left + ' story questions left. Time to add more.', priority: '-1' });
+}
+function showStory(id, title) {
+  const s = storyData().find(x => x.id === id); if (!s) return;
+  storyShown = id;
+  $('#storyViewTitle').textContent = title || new Date(s.at).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
+  $('#storyViewQ').textContent = s.q;
+  $('#storyViewText').textContent = s.text;
+  $('#storyStatus').textContent = s.sent ? 'Sent to family.' : '';
+  $('#storySend').hidden = !poReady();
+  openScreen('storyView');
+}
+function showStoryList() {
+  const list = storyData().slice().reverse(), box = $('#storyItems');
+  box.textContent = '';
+  $('#storyListTitle').textContent = list.length ? 'My stories (' + list.length + ')' : 'My stories';
+  if (!list.length) { const p = document.createElement('p'); p.className = 'screen-status'; p.textContent = 'Nothing here yet. Your first story will show up here.'; box.appendChild(p); }
+  list.forEach(s => {
+    const b = document.createElement('button'); b.dataset.id = s.id;
+    [['b', s.q], ['span', s.text], ['small', new Date(s.at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) + (s.sent ? ' · Sent to family' : '')]]
+      .forEach(([t, x]) => { const el = document.createElement(t); el.textContent = x; b.appendChild(el); });
+    box.appendChild(b);
+  });
+  openScreen('storyList');
+}
+const readOrStop = text => { if (hasTTS && speechSynthesis.speaking) speechSynthesis.cancel(); else say(text); };
+// Only through Pushover, which is private to the family's account. Long stories go in parts (1024 characters each).
+function storyParts(s, max) {
+  const out = []; let cur = '';
+  ('“' + s.q + '”\n\n' + s.text).split(/(?<=\s)/).forEach(w => { if ((cur + w).length > max) { out.push(cur.trim()); cur = ''; } cur += w; });
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+async function sendStory() {
+  const list = storyData(), s = list.find(x => x.id === storyShown); if (!s) return;
+  const st = $('#storyStatus'), btn = $('#storySend');
+  btn.disabled = true; st.textContent = 'Sending…';
+  const parts = storyParts(s, 900);
+  let ok = true, off = false;
+  for (let i = 0; i < parts.length && ok; i++) {
+    const r = await poSend({ title: 'A story from Dad' + (parts.length > 1 ? ' (' + (i + 1) + ' of ' + parts.length + ')' : ''), message: parts[i], priority: '0' });
+    ok = r === 'ok' || r === 'sent'; off = r === 'offline';
+  }
+  btn.disabled = false;
+  st.textContent = ok ? 'Sent to family.' : off ? 'No internet right now. Not sent.' : 'Could not send. Check the alert settings.';
+  if (ok) { s.sent = true; storeStories(list); }
+}
+
+// Suggestions above the words: ways into this question, ways to carry on, and a big "end the sentence" button
+const STORY_GO = ['I remember', 'And then', 'We used to', 'After that', 'My father', 'My mother', 'At that time', 'Everybody', 'In the end', 'I felt', 'I never forgot'];
+const STORY_MID = ['because', 'and then', 'when I was', 'but', 'with my', 'so we'];
+const END = 'End sentence';
+function storySuggestions(max) {
+  const t = normSentence(state.words.join(' ')), last = state.words[state.words.length - 1] || '';
+  if (state.partial) return state.words.length > 1 ? [END] : [];
+  if (!state.words.length) { const s = storyEdit ? null : storyState().cur; return ((s && s.starts) || STORY_GO).slice(0, max); }
+  const unused = l => l.filter(x => !(' ' + t + ' ').includes(' ' + normSentence(x) + ' ')).concat(l);
+  if (/[.?!]$/.test(last)) return unused(STORY_GO).slice(0, max);
+  return (sentenceKeys().length > 1 ? [END] : []).concat(unused(STORY_MID.filter(x => key(last) !== normSentence(x).split(' ')[0]))).slice(0, max);
+}
+function renderStoryChips(chips) {
+  currentChips = storySuggestions(Math.max(2, Math.min(4, Math.floor((chips.clientWidth + 10) / 220))));
+  currentChips.forEach((t, idx) => {
+    const b = document.createElement('button'); b.className = 'chip story'; b.dataset.idx = idx;
+    const s = document.createElement('span'); s.textContent = t === END ? t : t + '…'; b.appendChild(s);
+    chips.appendChild(b);
+  });
+  const has = state.words.length || state.partial;
+  const show = { read: has, skip: !has && !storyEdit, prev: !has && !storyEdit && !!storyState().prev };
+  document.querySelectorAll('#storyBar .ans').forEach(b => { const k = b.dataset.story; b.hidden = k in show && !show[k]; });
+}
+function addStoryChip(t) {
+  lastFix = null;
+  if (t === END) { tapKey('.'); return; }
+  state.partial = '';
+  t.split(' ').forEach(w => state.words.push(w));
+  render();
+}
+
+// A copy he and the family can keep: one page that opens anywhere, prints, and loads back into the app
+const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function storyBook() {
+  const list = storyData();
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dad\'s stories</title><style>'
+    + 'body{font:19px/1.6 Georgia,serif;max-width:680px;margin:0 auto;padding:40px 20px;color:#222;background:#fff}h1{font-size:2.2em}article{margin:0 0 2.4em;break-inside:avoid}h2{font-size:1.15em;line-height:1.35;margin:0 0 .3em}p{margin:0;white-space:pre-wrap}small{color:#777}</style></head><body><h1>Dad\'s stories</h1>'
+    + list.map(s => '<article><h2>' + esc(s.q) + '</h2><p>' + esc(s.text) + '</p><small>' + esc(new Date(s.at).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })) + '</small></article>').join('')
+    + '<script type="application/json" id="dads-stories">' + JSON.stringify(list).replace(/</g, '\\u003c') + '<' + '/script></body></html>';
+}
+const storySet = t => { $('#storySetStatus').textContent = t; };
+async function exportStories() {
+  if (!storyData().length) { storySet('No stories yet.'); return; }
+  const file = new File([storyBook()], 'dads-stories-' + todayStr() + '.html', { type: 'text/html' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); storySet('Done.'); return; }
+  } catch (e) { if (e && e.name === 'AbortError') { storySet(''); return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  storySet('Saved ' + file.name + ' to Downloads.');
+}
+// Adds what is missing here; where both have a story, the longer version stays, so loading a copy never loses words
+function importStories(html) {
+  const m = /<script type="application\/json" id="dads-stories">([\s\S]*?)<\/script>/.exec(html);
+  let inc = null; try { inc = m && JSON.parse(m[1]); } catch (e) {}
+  if (!Array.isArray(inc)) return -1;
+  const list = storyData(), st = storyState(); let n = 0;
+  inc.forEach(s => {
+    if (!s || typeof s.id !== 'string' || typeof s.q !== 'string' || typeof s.text !== 'string') return;
+    const clean = { id: s.id, q: s.q, by: typeof s.by === 'string' ? s.by : '', th: String(s.th || ''), text: s.text, at: Number(s.at) || Date.now(), sent: !!s.sent };
+    const have = list.find(x => x.id === s.id);
+    if (!have) { list.push(clean); n++; trainStory(s.text); } else if (s.text.length > have.text.length) { have.text = s.text; n++; }
+    st.asked[s.id] = 'done';
+  });
+  list.sort((a, b) => a.at - b.at);
+  if (!storeStories(list)) return -2;
+  if (st.cur && st.asked[st.cur.id]) st.cur = null;
+  LS.set('dv.storyState', st);
+  return n;
+}
+function renderStorySettings() {
+  const st = storyState(), n = storyData().length;
+  const left = STORIES.themes.reduce((c, t) => c + t.q.filter(q => !st.asked[q[0]]).length, 0);
+  $('#storyInfo').textContent = 'More, then My story, asks him one question at a time and never the same one twice. '
+    + (n === 1 ? '1 story written' : n + ' stories written') + ', ' + left + ' questions still to come.';
+  $('#askDad').value = (settings.askDad || []).join('\n');
+  storySet('');
 }
 
 // Daily check-in
@@ -3428,6 +3835,7 @@ $('#chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   const t = currentChips[Number(b.dataset.idx)]; if (!t) return;
   if (!guarded('c' + t)) return;
+  if (storyOn) { addStoryChip(t); return; }
   speakWhole(t);
 });
 $('#speak').addEventListener('click', () => { if (guarded('speak')) speakCurrent(); });
@@ -3480,6 +3888,50 @@ document.querySelectorAll('.screen [data-close]').forEach(b => b.addEventListene
 $('#openGrocery').addEventListener('click', () => { renderGrocery(); $('#groceryStatus').textContent = ''; openScreen('grocery'); });
 $('#openCheckin').addEventListener('click', openCheckin);
 $('#openTv').addEventListener('click', () => openScreen('tv'));
+$('#openStory').addEventListener('click', () => openStory());
+$('#checkinStory').addEventListener('click', () => openStory());
+$('#storyBar').addEventListener('click', e => {
+  const b = e.target.closest('.ans'); if (!b) return;
+  const k = b.dataset.story;
+  if (!guarded('story' + k)) return;
+  if (k === 'back') leaveStory();
+  else if (k === 'hear') readOrStop($('#storyQ').lastChild.textContent);
+  else if (k === 'read') readOrStop(storyText(state.words.concat(state.partial || [])));
+  else if (k === 'list') { leaveStory(); showStoryList(); }
+  else if (k === 'skip') { closeStoryQuestion('skip'); openStory(); }
+  else if (k === 'prev') {
+    // Put the question he passed on back, and the unread one back in the pile
+    const st = storyState(), p = st.prev; if (!p) return;
+    delete st.asked[p.id]; st.recent = st.recent.filter(r => r.id !== p.id); st.cur = p; st.prev = null;
+    LS.set('dv.storyState', st); openStory();
+  }
+});
+$('#storyItems').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showStory(b.dataset.id); });
+$('#storyRead').addEventListener('click', () => readOrStop($('#storyViewText').textContent));
+$('#storySend').addEventListener('click', () => { if (guarded('storySend')) sendStory(); });
+$('#storyMore').addEventListener('click', () => openStory(storyShown));
+$('#storyNext').addEventListener('click', () => openStory());
+$('#storyListNext').addEventListener('click', () => openStory());
+$('#storyAll').addEventListener('click', showStoryList);
+$('#saveAsk').addEventListener('click', () => {
+  settings.askDad = $('#askDad').value.split('\n').map(l => l.trim()).filter(Boolean);
+  // A new family question goes ahead of one he hasn't started on
+  const st = storyState();
+  if (st.cur && st.cur.th !== 'ask' && !storyHasDraft()) { st.cur = null; LS.set('dv.storyState', st); }
+  saveSettings(); renderStorySettings(); storySet('Saved.');
+});
+$('#storyExport').addEventListener('click', exportStories);
+$('#storyCopy').addEventListener('click', async () => {
+  const list = storyData(); if (!list.length) { storySet('No stories yet.'); return; }
+  try { await navigator.clipboard.writeText(list.map(s => s.q + '\n' + s.text).join('\n\n')); storySet('Copied.'); } catch (e) { storySet('Could not copy here. Use Save a copy instead.'); }
+});
+$('#storyImport').addEventListener('click', () => $('#storyFile').click());
+$('#storyFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const n = importStories(await f.text());
+  renderStorySettings();
+  storySet(n === -1 ? 'That file is not a copy of his stories.' : n === -2 ? 'Could not save them on this device.' : n ? 'Loaded ' + n + (n === 1 ? ' story.' : ' stories.') : 'Everything in that copy is already here.');
+});
 $('#remote').addEventListener('click', e => { const b = e.target.closest('button[data-tv]'); if (b && guarded('tv' + b.dataset.tv)) tvCommand(b.dataset.tv); });
 $('#loadSetup').addEventListener('click', async () => {
   const ok = await applySetupCode($('#setupPaste').value);
@@ -3799,7 +4251,7 @@ $('#syncNow').addEventListener('click', async () => {
 // ---------- Automatic updates ----------
 // version.json names the newest build. When it changes, the app reloads itself, but only after he has left it alone
 // for a few minutes and nothing is open, so the screen never changes under his finger. His sentence-in-progress is kept.
-const BUILD = '2026-12-12.1';
+const BUILD = '2026-12-29.1';
 let updateReady = false;
 async function checkForUpdate() {
   if (!navigator.onLine) return;
@@ -3816,6 +4268,7 @@ function installUpdate() {
 // ---------- Boot ----------
 buildVocab();
 loadLM();
+loadStories();
 buildKeyboard();
 applyScale();
 if (hasTTS) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }

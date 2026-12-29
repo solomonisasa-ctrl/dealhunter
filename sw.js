@@ -1,6 +1,6 @@
 // Network first so updates show up right away; the cached copy keeps the app working when the Wi-Fi drops.
 const CACHE = 'dads-voice-v3';
-const SHELL = ['./', 'index.html', 'lm.json', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png'];
+const SHELL = ['./', 'index.html', 'lm.json', 'stories.json', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png'];
 // Always straight from the network: these say whether a new version or new family settings exist
 const LIVE = /\/(version|family)\.json$/;
 
