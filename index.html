@@ -263,8 +263,9 @@ svg { flex: none; }
 }
 .sound-off svg { width: 22px; height: 22px; }
 .sound-off[hidden] { display: none; }
+/* It can land on top of the space bar, so taps go through it to the key underneath */
 .toast {
-  position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 70;
+  pointer-events: none; position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 70;
   padding: 12px 22px; border-radius: 999px; background: rgba(28, 28, 30, 0.92); color: #ffffff; font-weight: 600;
   box-shadow: var(--shadow-3); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); max-width: calc(100vw - 32px); text-align: center;
 }
@@ -4265,7 +4266,7 @@ $('#syncNow').addEventListener('click', async () => {
 // ---------- Automatic updates ----------
 // version.json names the newest build. When it changes, the app reloads itself, but only after he has left it alone
 // for a few minutes and nothing is open, so the screen never changes under his finger. His sentence-in-progress is kept.
-const BUILD = '2026-12-29.2';
+const BUILD = '2026-12-29.3';
 let updateReady = false;
 async function checkForUpdate() {
   if (!navigator.onLine) return;
