@@ -1244,6 +1244,7 @@ function buildVocab() {
   SEED = {};
   for (const c in SEED_TEXT) SEED[c] = SEED_TEXT[c].split(' ');
   settings.myWords.forEach(w => { const k = key(w); if (k && !POS[k]) POS[k] = 'pron'; });
+  MINE = new Set(settings.myWords.map(key).filter(Boolean));
   buildWordIndex();
   buildPersonal();
   buildSentPool();
@@ -1501,6 +1502,9 @@ const STORY_WEIGHT = 2;
 const STORY_STARTS = ['i', 'we', 'my', 'it', 'he', 'she', 'they', 'the'];
 const STORY_WORDS = new Set("was were had went used would remember loved lived came took made told gave got saw said knew thought felt found left ran sat walked worked played wanted looked called bought kept lost asked started never always father mother brother sister uncle aunt cousin friend friends house street school village city car years old then because when after before".split(' '));
 const REQUEST_WORDS = new Set('can could please need want is are do does will you your'.split(' '));
+// Two matching letters are enough for a family name to come up among the common words
+let MINE = new Set();
+const mine = (k, p) => p.length >= 2 && MINE.has(k) && k.startsWith(p);
 const lean = k => !storyOn ? 1 : STORY_WORDS.has(k) ? 2 : REQUEST_WORDS.has(k) ? 0.35 : 1;
 function predict(n) {
   if (!LM.ready) return predictLegacy(n);
@@ -1516,7 +1520,7 @@ function predict(n) {
   const known = !storyOn && (ctxB ? ctxB.total : 0) + (ctxP ? PERS_T.get(c1) : 0) > 40;
   const fit = k => !known || (ctxB && ctxB.m.has(k)) || (ctxP && ctxP.has(k)) || (ctxT && ctxT.m.has(k)) || !((LM.rank.get(k) ?? 1e9) < 400) ? 1 : 0.05;
   if (partial) {
-    for (const [k, cost] of prefixMatches(partial)) scored.push([k, prob(k, c1, c2) * fit(k) * lean(k) * Math.exp(-2.3 * cost)]);
+    for (const [k, cost] of prefixMatches(partial)) scored.push([k, mine(k, partial) ? 0.012 + 60 * prob(k, c1, c2) : prob(k, c1, c2) * fit(k) * lean(k) * Math.exp(-2.3 * cost)]);
   } else {
     const cands = new Set();
     const addKeys = (base, ctx) => { const b = base.get(ctx); if (b) for (const k of b.m.keys()) cands.add(k); const p = PERS.get(ctx); if (p) for (const k of p.keys()) cands.add(k); };
@@ -1533,6 +1537,16 @@ function predict(n) {
     let keep = 4;
     while (keep < scored.length && scored[keep][1] >= floor) keep++;
     scored.length = keep;
+  }
+  // Guesses about mistyped letters must not crowd out words that really start with what was typed ("sat" is Saturday)
+  if (partial.length >= 3) {
+    const top = new Set(scored.slice(0, Math.max(2, n - 3)).map(x => x[0]));
+    const real = scored.filter(x => x[0] !== partial && x[0].startsWith(partial)).slice(0, 3).filter(x => !top.has(x[0]));
+    if (real.length) {
+      const rest = scored.filter(x => !real.includes(x));
+      rest.splice(Math.max(1, n - 3 - real.length), 0, ...real);
+      scored.length = 0; rest.forEach(x => scored.push(x));
+    }
   }
   let list = scored.map(s => s[0]);
   const fresh = i === 0 && !partial;
@@ -4251,7 +4265,7 @@ $('#syncNow').addEventListener('click', async () => {
 // ---------- Automatic updates ----------
 // version.json names the newest build. When it changes, the app reloads itself, but only after he has left it alone
 // for a few minutes and nothing is open, so the screen never changes under his finger. His sentence-in-progress is kept.
-const BUILD = '2026-12-29.1';
+const BUILD = '2026-12-29.2';
 let updateReady = false;
 async function checkForUpdate() {
   if (!navigator.onLine) return;
